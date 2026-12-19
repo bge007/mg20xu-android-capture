@@ -26,6 +26,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+/** What the app is set up to do with the mixer; chosen on the main screen. */
+enum class AppMode(val label: String) {
+    /** Capture the mixer's stereo bus to WAV. */
+    RECORD("Record"),
+    /** Send audio (backing tracks, saved takes, other apps) to the mixer. */
+    PLAY("Play"),
+    /** Play to the mixer while recording from it, e.g. overdubs. */
+    BOTH("Record + Play"),
+}
+
 /** One saved take in the recordings list. */
 data class RecordingItem(
     val path: String,
@@ -36,6 +46,7 @@ data class RecordingItem(
 )
 
 data class CaptureUiState(
+    val mode: AppMode = AppMode.RECORD,
     val hasUsbHostFeature: Boolean = true,
     val micPermissionGranted: Boolean = false,
     val mixerDetected: Boolean = false,
@@ -78,7 +89,11 @@ class AudioCaptureViewModel(app: Application) : AndroidViewModel(app),
     /** Every file of the current take (continuation parts included), indexed on stop. */
     private val takeFiles = java.util.concurrent.CopyOnWriteArrayList<File>()
 
+    private val prefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+
     init {
+        val saved = prefs.getString(KEY_MODE, null)
+        _state.update { it.copy(mode = AppMode.entries.firstOrNull { m -> m.name == saved } ?: AppMode.RECORD) }
         refreshRecordings()
         viewModelScope.launch {
             while (isActive) {
@@ -123,6 +138,18 @@ class AudioCaptureViewModel(app: Application) : AndroidViewModel(app),
                 mixerLabel = label
             )
         }
+    }
+
+    /**
+     * Switches mode; ignored mid-take. Leaving a playing mode for Record stops
+     * playback so the mixer only carries the live signal.
+     */
+    fun setMode(mode: AppMode) {
+        if (engine.isRecording || mode == _state.value.mode) return
+        if (mode == AppMode.RECORD && player.isPlaying) player.stop()
+        prefs.edit().putString(KEY_MODE, mode.name).apply()
+        AppLog.i("App", "Mode -> ${mode.name}")
+        _state.update { it.copy(mode = mode, message = null) }
     }
 
     fun setSampleRate(rate: Int) {
@@ -340,5 +367,9 @@ class AudioCaptureViewModel(app: Application) : AndroidViewModel(app),
     override fun onCleared() {
         engine.stop()
         player.stop()
+    }
+
+    private companion object {
+        const val KEY_MODE = "mode"
     }
 }

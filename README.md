@@ -33,6 +33,21 @@ manufacturer/product string) before any stream is opened, and
 `AudioRecord.setPreferredDevice()` routes capture to the USB input instead
 of the built-in mic.
 
+## Modes
+
+Pick a mode at the top of the screen (remembered between launches; locked
+while recording):
+
+| Mode | What it shows | Use it for |
+|------|---------------|------------|
+| **Record** | Sample rate, bit depth, level meters, Record, clean-up effects | Capturing the mixer's stereo bus to WAV |
+| **Play** | Backing-track player, **Phone audio →** route with **Change…** | Sending WAV files, saved takes or other apps (YouTube Music) to the mixer |
+| **Record + Play** | Both of the above; saved takes stay playable while recording | Overdubbing over a backing track or an earlier take |
+
+In **Record + Play**, the MG20XU may need one sample rate for both
+directions while Android usually plays at 48 kHz, so the app warns when
+recording above 48 kHz. Switching to **Record** stops any playback.
+
 ## Build & install
 
 ```powershell

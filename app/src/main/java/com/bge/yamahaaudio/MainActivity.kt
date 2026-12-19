@@ -66,6 +66,7 @@ import com.bge.yamahaaudio.data.EffectSettings
 import com.bge.yamahaaudio.data.MediaRoute
 import com.bge.yamahaaudio.data.AppLog
 import com.bge.yamahaaudio.data.RecordingStorage
+import com.bge.yamahaaudio.ui.AppMode
 import com.bge.yamahaaudio.ui.AudioCaptureViewModel
 import com.bge.yamahaaudio.ui.CaptureUiState
 import com.bge.yamahaaudio.ui.RecordingItem
@@ -176,41 +177,47 @@ private fun CaptureScreen(vm: AudioCaptureViewModel) {
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
+                ModeSelector(state, vm::setMode)
                 StatusCard(state) { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
-                SampleRateSelector(
-                    selected = state.sampleRate,
-                    enabled = !state.isRecording,
-                    onSelect = vm::setSampleRate
-                )
-                BitDepthSelector(
-                    selected = state.bitDepth,
-                    enabled = !state.isRecording,
-                    onSelect = vm::setBitDepth
-                )
-                LevelMeter(state.leftPeak, state.rightPeak)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(
-                        onClick = vm::toggleRecording,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (state.isRecording) YamahaRed else YamahaBlue
+                val records = state.mode != AppMode.PLAY
+                val plays = state.mode != AppMode.RECORD
+                if (state.mode == AppMode.BOTH) BothModeNote(state.sampleRate)
+                if (plays) PlaybackCard(vm, state.mode)
+                if (records) {
+                    SampleRateSelector(
+                        selected = state.sampleRate,
+                        enabled = !state.isRecording,
+                        onSelect = vm::setSampleRate
+                    )
+                    BitDepthSelector(
+                        selected = state.bitDepth,
+                        enabled = !state.isRecording,
+                        onSelect = vm::setBitDepth
+                    )
+                    LevelMeter(state.leftPeak, state.rightPeak)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = vm::toggleRecording,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (state.isRecording) YamahaRed else YamahaBlue
+                            )
+                        ) {
+                            Text(if (state.isRecording) "Stop" else "Record", fontSize = 18.sp)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            state.lastSavedFile?.substringAfterLast('/') ?: "No recording yet",
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    ) {
-                        Text(if (state.isRecording) "Stop" else "Record", fontSize = 18.sp)
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        state.lastSavedFile?.substringAfterLast('/') ?: "No recording yet",
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                    EffectsCard(
+                        state = state,
+                        onProcess = vm::processRecording
                     )
                 }
-                EffectsCard(
-                    state = state,
-                    onProcess = vm::processRecording
-                )
                 RecordingsCard(state, vm)
-                PlaybackCard(vm)
                 DiagnosticsCard(state, vm)
                 Text(
                     "Saved to: ${state.saveDir.removePrefix("/storage/emulated/0/")}",
@@ -235,7 +242,7 @@ private fun StatusCard(state: CaptureUiState, onRequestPermission: () -> Unit) {
             } else {
                 StatusRow(ok = false, label = "Connect the Yamaha MG20XU via USB OTG")
             }
-            state.mediaRoute?.let { route ->
+            state.mediaRoute?.takeIf { state.mode != AppMode.RECORD }?.let { route ->
                 // Other apps' audio (YouTube Music etc.) is routed by Android, not this app.
                 val playing = if (route.musicActive) " · playing" else ""
                 val inferred = if (route.confirmed) "" else " (probably)"
@@ -262,7 +269,9 @@ private fun StatusCard(state: CaptureUiState, onRequestPermission: () -> Unit) {
                     )
                 }
             }
-            if (state.micPermissionGranted) {
+            if (state.mode == AppMode.PLAY) {
+                // Playing needs no microphone permission.
+            } else if (state.micPermissionGranted) {
                 StatusRow(ok = true, label = "Microphone permission granted")
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -409,8 +418,47 @@ private fun ToggleRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlaybackCard(vm: AudioCaptureViewModel) {
+private fun ModeSelector(state: CaptureUiState, onSelect: (AppMode) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = state.mode == mode,
+                    onClick = { onSelect(mode) },
+                    // Locked mid-take so a mode change cannot cut a recording.
+                    enabled = !state.isRecording,
+                    label = { Text(mode.label) }
+                )
+            }
+        }
+        Text(
+            when (state.mode) {
+                AppMode.RECORD -> "Record the mixer's stereo output to WAV."
+                AppMode.PLAY -> "Play audio to the mixer: backing tracks, saved takes, or other apps like YouTube Music."
+                AppMode.BOTH -> "Play to the mixer while recording from it, e.g. to overdub over a backing track."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** Record + Play guidance: one USB device usually runs both directions at one rate. */
+@Composable
+private fun BothModeNote(sampleRate: Int) {
+    if (sampleRate <= 48000) return
+    Text(
+        "Recording at ${rateLabel(sampleRate)} while playing: the MG20XU may need the same rate in both " +
+            "directions, and Android usually plays at 48 kHz. If playback or recording fails, use 48k.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error
+    )
+}
+
+@Composable
+private fun PlaybackCard(vm: AudioCaptureViewModel, mode: AppMode) {
     val state by vm.state.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -424,8 +472,12 @@ private fun PlaybackCard(vm: AudioCaptureViewModel) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Playback → mixer (2-out)", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Play a WAV backing track through the MG20XU outputs while recording. " +
-                    "16- or 24-bit PCM WAV.",
+                if (mode == AppMode.BOTH) {
+                    "Start a backing track, then press Record to capture the mix. 16- or 24-bit PCM WAV."
+                } else {
+                    "Play a 16- or 24-bit PCM WAV through the MG20XU outputs. For YouTube Music " +
+                        "and other apps, set Phone audio to the mixer above."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -502,7 +554,7 @@ private fun RecordingsCard(state: CaptureUiState, vm: AudioCaptureViewModel) {
                         )
                         TextButton(
                             onClick = { if (playingThis) vm.stopPlayback() else vm.playRecording(item) },
-                            enabled = !state.isRecording
+                            enabled = !state.isRecording || state.mode == AppMode.BOTH
                         ) {
                             Text(if (playingThis) "Stop" else "Play")
                         }
