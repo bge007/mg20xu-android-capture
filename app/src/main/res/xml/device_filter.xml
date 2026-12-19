@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Yamaha Corp. / Steinberg USB vendor ID 0x0499 (1177).
+         No product-id: matches MG20XU, MG10XU and other class-compliant Yamaha/Steinberg interfaces. -->
+    <usb-device vendor-id="1177" />
+</resources>

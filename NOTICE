@@ -1,0 +1,23 @@
+MG20XU Android Capture
+Copyright 2026 Benoy George
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes the following third-party material, also licensed
+under the Apache License, Version 2.0:
+
+- Material Icons "mic" glyph (app launcher icon), Copyright Google LLC.
+  https://github.com/google/material-design-icons
+- Gradle Wrapper (gradlew, gradlew.bat, gradle/wrapper/gradle-wrapper.jar),
+  Copyright the original authors (Gradle, Inc.).
+  https://gradle.org
+
+Build-time and runtime libraries fetched by Gradle (not redistributed in
+this repository), all Apache License 2.0:
+Android Gradle Plugin, Kotlin standard library, AndroidX Core,
+AndroidX Activity, AndroidX Lifecycle, Jetpack Compose (UI, Material 3).
+
+Trademarks: Yamaha, MG20XU and Steinberg are trademarks of Yamaha
+Corporation. This project is independent and is not affiliated with,
+endorsed by or sponsored by Yamaha Corporation or Steinberg Media
+Technologies GmbH. The names are used only to describe compatible hardware.

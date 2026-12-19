@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files the app hands to other apps through the share sheet (FileProvider). -->
+<paths>
+    <!-- Log bundles from AppLog.exportZip(). -->
+    <cache-path name="exports" path="exports/" />
+    <!-- Takes, see RecordingStorage: shared Recordings (Android 12+), Music (11),
+         and the app-private fallback folder. -->
+    <external-path name="recordings" path="Recordings/" />
+    <external-path name="music" path="Music/" />
+    <external-files-path name="captures" path="captures/" />
+</paths>
